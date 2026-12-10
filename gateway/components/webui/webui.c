@@ -13,6 +13,7 @@
 #include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
+#include "nvs.h"
 
 static const char *TAG = "webui";
 
@@ -25,6 +26,9 @@ static const char *TAG = "webui";
 #define WEBUI_CAP 800
 #define WEBUI_LOG_LINES 64
 #define WEBUI_LOG_LINE 192
+/* The selected mode survives a gateway reset in NVS (app_main initializes NVS first). */
+#define WEBUI_NVS_NS "webui"
+#define WEBUI_NVS_MODE "mode"
 
 extern const uint8_t web_page_html_start[] asm("_binary_web_page_html_start");
 extern const uint8_t web_page_html_end[] asm("_binary_web_page_html_end");
@@ -191,6 +195,38 @@ void webui_note(const proto_frame_t *frame)
 	xSemaphoreGive(s_lock);
 }
 
+/* Restore the mode chosen before the last reset. Missing or invalid: keep deep sleep. */
+static void mode_load(void)
+{
+	nvs_handle_t nvs;
+	uint8_t mode;
+
+	if (nvs_open(WEBUI_NVS_NS, NVS_READONLY, &nvs) != ESP_OK) {
+		return;
+	}
+	if (nvs_get_u8(nvs, WEBUI_NVS_MODE, &mode) == ESP_OK && mode <= PROTO_MODE_DEEP) {
+		s_mode = mode;
+	}
+	nvs_close(nvs);
+}
+
+static void mode_save(uint8_t mode)
+{
+	nvs_handle_t nvs;
+	esp_err_t err = nvs_open(WEBUI_NVS_NS, NVS_READWRITE, &nvs);
+
+	if (err == ESP_OK) {
+		err = nvs_set_u8(nvs, WEBUI_NVS_MODE, mode);
+		if (err == ESP_OK) {
+			err = nvs_commit(nvs);
+		}
+		nvs_close(nvs);
+	}
+	if (err != ESP_OK) {
+		ESP_LOGW(TAG, "mode not saved: %s", esp_err_to_name(err));
+	}
+}
+
 static esp_err_t send_asset(httpd_req_t *req, const char *type, const uint8_t *start, const uint8_t *end)
 {
 	httpd_resp_set_type(req, type);
@@ -250,7 +286,10 @@ static esp_err_t set_mode(httpd_req_t *req)
 		return ESP_FAIL;
 	}
 
-	s_mode = (uint8_t)mode;
+	if (s_mode != (uint8_t)mode) {
+		s_mode = (uint8_t)mode;
+		mode_save(s_mode);
+	}
 	ESP_LOGI(TAG, "mode %s", mode_name(s_mode));
 	return send_mode(req);
 }
@@ -444,6 +483,8 @@ static bool uri(httpd_handle_t server, const char *path, httpd_method_t method, 
 void webui_start(void)
 {
 	log_hook_install();
+	mode_load();
+	ESP_LOGI(TAG, "commanded mode %s", mode_name(s_mode));
 	s_lock = xSemaphoreCreateMutex();
 	if (s_lock == NULL) {
 		ESP_LOGE(TAG, "mutex failed");

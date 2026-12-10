@@ -10,5 +10,6 @@ idf_component_register(
 		esp_timer
 		freertos
 		log
+		nvs_flash
 		protocol
 )
