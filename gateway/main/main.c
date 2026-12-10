@@ -178,15 +178,24 @@ void app_main(void) {
 	ESP_ERROR_CHECK(err);
 
 	ESP_LOGI(TAG, "WSN gateway start, frame %u bytes", (unsigned)PROTO_FRAME_LEN);
+
+	/* The OLED comes first so a radio fault below can be shown on it. */
+	if (!ssd1306_init()) {
+		ESP_LOGE(TAG, "OLED init failed");
+	}
+
 	ESP_ERROR_CHECK(nrf24_init());
 
 	if (!nrf24_spi_probe()) {
-		ESP_LOGE(TAG, "SPI probe failed");
+		/*
+		 * No radio, so nothing to receive. Keep the OLED and the web page up so
+		 * the fault is visible without a serial cable; the page's log terminal
+		 * shows this line. Fix the wiring and reset the board.
+		 */
+		ssd1306_show_message("Radio error", "nRF24 not found");
+		webui_start(); /* installs the log hook, so log the fault after it */
+		ESP_LOGE(TAG, "SPI probe failed: check nRF24 wiring and 3.3 V supply, then reset");
 		return;
-	}
-
-	if (!ssd1306_init()) {
-		ESP_LOGE(TAG, "OLED init failed");
 	}
 
 	statistics_init();
@@ -201,7 +210,7 @@ void app_main(void) {
 	nrf24_set_rx_mode();
 	button_init(GATEWAY_PIN_STATS);
 	webui_start();
-	ESP_LOGI(TAG, "RX mode (IRQ), channel 76");
+	ESP_LOGI(TAG, "RX mode (IRQ), channel %u", (unsigned)NRF24_RF_CHANNEL);
 
 	while (1) {
 		stats_button_poll();
