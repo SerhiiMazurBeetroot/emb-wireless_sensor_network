@@ -1,5 +1,6 @@
 const MODES = ["Active", "Light sleep", "Deep sleep"];
-const NODE_COLOR = {1: "#08F7FE", 2: "#FE53BB"};
+/* Node colours by id; ids beyond the list reuse it from the start. */
+const NODE_PALETTE = ["#08F7FE", "#FE53BB", "#F5D300", "#00ff9f", "#FF9E3D", "#B388FF"];
 const MODE_COLOR = ["#08F7FE", "#F5D300", "#00ff9f"];
 const PAD = {L: 48, R: 12, T: 12, B: 22};
 let samples = [];
@@ -37,9 +38,39 @@ function setMode(m) {
   }).catch(function () {});
 }
 
+function nodeColor(id) {
+  return NODE_PALETTE[(id - 1 + NODE_PALETTE.length) % NODE_PALETTE.length];
+}
+
+/* Node ids present in the samples, ascending. The page draws whatever nodes report. */
+function nodeIds() {
+  const ids = [];
+  samples.forEach(function (s) {
+    if (ids.indexOf(s[1]) < 0) ids.push(s[1]);
+  });
+  return ids.sort(function (a, b) { return a - b; });
+}
+
+/* Fill every .node-legend element with one swatch per node. */
+function paintLegends(ids) {
+  document.querySelectorAll(".node-legend").forEach(function (box) {
+    box.textContent = "";
+    ids.forEach(function (id) {
+      const span = document.createElement("span");
+      const sw = document.createElement("i");
+      sw.className = "sw line";
+      sw.style.background = nodeColor(id);
+      sw.style.boxShadow = "0 0 6px " + nodeColor(id);
+      span.appendChild(sw);
+      span.appendChild(document.createTextNode("Node " + id));
+      box.appendChild(span);
+    });
+  });
+}
+
 function modeWait() {
   const pending = [];
-  [1, 2].forEach(function (id) {
+  nodeIds().forEach(function (id) {
     const s = lastOf(id);
     if (s && s[2] !== mode) pending.push(s[2]);
   });
@@ -100,7 +131,8 @@ function nodeCard(s, now) {
   const flags = s[9] || 0;
   const offline = typeof now === "number" && Math.round(now - s[0]) >= OFFLINE_AFTER_S;
   const art = document.createElement("article");
-  art.className = "card node n" + id + (offline ? " offline" : "");
+  art.className = "card node" + (offline ? " offline" : "");
+  art.style.setProperty("--node", nodeColor(id));
 
   const top = document.createElement("div");
   top.className = "node-top";
@@ -161,11 +193,7 @@ function nodeCard(s, now) {
 
 function paintNodes(now) {
   const box = document.getElementById("nodes");
-  const ids = [];
-  samples.forEach(function (s) {
-    if (ids.indexOf(s[1]) < 0) ids.push(s[1]);
-  });
-  ids.sort(function (a, b) { return a - b; });
+  const ids = nodeIds();
   box.textContent = "";
   if (!ids.length) {
     const p = document.createElement("p");
@@ -392,13 +420,25 @@ document.querySelectorAll("#span-picks button").forEach(function (b) {
 });
 
 function drawAll() {
-  drawIV(document.getElementById("iv"));
-  drawLine(document.getElementById("temp"), [series(1, 3, 100), series(2, 3, 100)]);
-  drawLine(document.getElementById("press"), [
-    series(1, 5, 1, function (s) { return s[5] !== 0; }),
-    series(2, 5, 1, function (s) { return s[5] !== 0; })
-  ]);
-  drawLine(document.getElementById("hum"), [series(1, 4, 100), series(2, 4, 100)]);
+  const ids = nodeIds();
+  const each = function (idx, scale, keep) {
+    return ids.map(function (id) { return series(id, idx, scale, keep); });
+  };
+  paintLegends(ids);
+  drawIV(document.getElementById("iv"), ids);
+  drawLine(document.getElementById("temp"), ids, each(3, 100));
+  drawLine(document.getElementById("press"), ids, each(5, 1, function (s) { return s[5] !== 0; }));
+  drawLine(document.getElementById("hum"), ids, each(4, 100));
+}
+
+/* Area fill and line for each node's list, in node-id order. */
+function strokeAll(g, ids, lists, map, h, fill, dashed) {
+  lists.forEach(function (list, i) {
+    if (fill) fillUnder(g, list, map, nodeColor(ids[i]), h);
+  });
+  lists.forEach(function (list, i) {
+    stroke(g, list, map, nodeColor(ids[i]), dashed);
+  });
 }
 
 function setup(canvas) {
@@ -539,7 +579,7 @@ function dots(g, pts, map) {
   });
 }
 
-function drawLine(canvas, lists) {
+function drawLine(canvas, ids, lists) {
   const view = setup(canvas);
   const b = bounds(lists);
   if (!b) {
@@ -549,10 +589,7 @@ function drawLine(canvas, lists) {
     return;
   }
   const map = axes(view.g, view.w, view.h, b);
-  fillUnder(view.g, lists[0], map, NODE_COLOR[1], view.h);
-  fillUnder(view.g, lists[1], map, NODE_COLOR[2], view.h);
-  stroke(view.g, lists[0], map, NODE_COLOR[1], false);
-  stroke(view.g, lists[1], map, NODE_COLOR[2], false);
+  strokeAll(view.g, ids, lists, map, view.h, true, false);
 }
 
 function voltageSpan(lists) {
@@ -574,10 +611,10 @@ function voltageLabels(g, w, h, span) {
   }
 }
 
-function drawIV(canvas) {
+function drawIV(canvas, ids) {
   const view = setup(canvas);
-  const currents = [series(1, 7, 1000, inaLive), series(2, 7, 1000, inaLive)];
-  const volts = [series(1, 8, 1000, inaLive), series(2, 8, 1000, inaLive)];
+  const currents = ids.map(function (id) { return series(id, 7, 1000, inaLive); });
+  const volts = ids.map(function (id) { return series(id, 8, 1000, inaLive); });
   const b = bounds(currents);
   if (!b) {
     view.g.fillStyle = "#08F7FE";
@@ -586,12 +623,8 @@ function drawIV(canvas) {
     return;
   }
   const map = axes(view.g, view.w, view.h, b, 46);
-  fillUnder(view.g, currents[0], map, NODE_COLOR[1], view.h);
-  fillUnder(view.g, currents[1], map, NODE_COLOR[2], view.h);
-  stroke(view.g, currents[0], map, NODE_COLOR[1], false);
-  stroke(view.g, currents[1], map, NODE_COLOR[2], false);
-  dots(view.g, currents[0], map);
-  dots(view.g, currents[1], map);
+  strokeAll(view.g, ids, currents, map, view.h, true, false);
+  currents.forEach(function (list) { dots(view.g, list, map); });
   const span = voltageSpan(volts);
   if (!span) return;
   const vmap = {
@@ -600,8 +633,7 @@ function drawIV(canvas) {
       return PAD.T + (view.h - PAD.T - PAD.B) * (span.y1 - v) / (span.y1 - span.y0);
     }
   };
-  stroke(view.g, volts[0], vmap, NODE_COLOR[1], true);
-  stroke(view.g, volts[1], vmap, NODE_COLOR[2], true);
+  strokeAll(view.g, ids, volts, vmap, view.h, false, true);
   voltageLabels(view.g, view.w, view.h, span);
 }
 
