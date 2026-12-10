@@ -50,6 +50,8 @@ voltage of approximately 3.72 V.
 Notes:
 
 - The `LOW_BAT` flag is raised below 3.4 V.
+- Each reading averages eight ADC conversions. If every conversion fails,
+  `bat_mv` is sent as 0, which also raises `LOW_BAT`.
 - The ADC is referenced to the 3.3 V rail, so the reading becomes less
   accurate when the battery voltage approaches the dropout of the regulator.
 - The divider is always connected. A 1 MΩ / 1 MΩ divider with a 100 nF
@@ -58,10 +60,13 @@ Notes:
 ## Current measurement
 
 An INA219 module can be placed in series with the node supply (for example
-in a jumper gap) to measure the awake-state current and bus voltage.
+in a jumper gap) to measure the node current and bus voltage. The firmware
+samples it once per second during the sleep interval and sends the average
+in the next frame, labelled with the mode it was measured in.
 
-- With a typical 0.1 Ω shunt module its resolution is on the order of
-  100 µA, so it cannot resolve STOP-mode current.
+- The driver configures the 32 V / 1 A range for a 0.1 Ω shunt, giving a
+  current LSB of 40 µA, so it cannot resolve STOP-mode current. Treat
+  sub-milliampere readings as approximate.
 - The INA219 itself draws about 1 mA, which is added to the measured value
   when it is powered from the node 3.3 V rail.
 - STOP-mode current should be measured with a multimeter, with the INA219
@@ -94,6 +99,11 @@ in a jumper gap) to measure the awake-state current and bus voltage.
 | nRF24 IRQ                     | GPIO7  |
 | OLED SDA (I²C address `0x3C`) | GPIO8  |
 | OLED SCL                      | GPIO9  |
+| View button (to GND, internal pull-up) | GPIO4 |
+
+The nRF24 SPI bus runs at 1 MHz (`NRF24_SPI_CLOCK_HZ`). All gateway pins are
+defined in
+[`gateway/components/config/include/config.h`](../gateway/components/config/include/config.h).
 
 ### Sensor nodes — STM32F401
 
