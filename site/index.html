@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wireless Sensor Network · nRF24L01+ · STM32 · ESP32-S3</title>
+<meta name="description" content="Low-power wireless sensor network: two battery-powered STM32F401 nodes report to an ESP32-S3 gateway over nRF24L01+, with ACK/retry, CRC-8 and a live web dashboard.">
+<meta property="og:title" content="Wireless Sensor Network">
+<meta property="og:description" content="nRF24L01+ · STM32F401 · ESP32-S3 — battery sensor nodes, reliable delivery, live web dashboard.">
+<meta property="og:image" content="images/gateway_nodes.jpg">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#">WSN</a>
+    <nav>
+      <a href="#demo">Demo</a>
+      <a href="#overview">Overview</a>
+      <a href="#hardware">Hardware</a>
+      <a href="#protocol">Protocol</a>
+      <a href="#results">Results</a>
+      <a href="#start">Quick start</a>
+      <a href="https://github.com/SerhiiMazurBeetroot/emb-wireless_sensor_network">GitHub ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap hero">
+    <div>
+      <h1>Wireless <span>Sensor</span> Network</h1>
+      <p class="lead">Two battery-powered STM32F401 sensor nodes report temperature,
+        humidity, pressure and their own power draw to an ESP32-S3 gateway over a
+        2.4&nbsp;GHz nRF24L01+ link, with acknowledgements, retries, CRC and
+        duplicate detection implemented in firmware.</p>
+      <div class="chips">
+        <span class="chip c">nRF24L01+</span>
+        <span class="chip y">STM32F401</span>
+        <span class="chip m">ESP32-S3</span>
+        <span class="chip g">ESP-IDF 5.5</span>
+        <span class="chip">BME280 · AHT20 · INA219</span>
+      </div>
+      <div class="cta">
+        <a class="btn primary" href="demo.html">Open live demo</a>
+        <a class="btn" href="https://github.com/SerhiiMazurBeetroot/emb-wireless_sensor_network">Source on GitHub</a>
+      </div>
+    </div>
+    <img src="images/gateway_nodes.jpg" alt="ESP32-S3 gateway and two STM32 sensor nodes on the bench">
+  </div>
+
+  <section id="demo">
+    <div class="wrap">
+      <div class="demo-head">
+        <div>
+          <h2>Live demo</h2>
+          <p class="sec-title">The gateway dashboard, running in your browser</p>
+          <p class="muted" style="margin:0">This is the same page the ESP32-S3 serves at
+            <code>http://192.168.4.1</code>, in Demo mode with simulated nodes.
+            Switch sleep modes, toggle charts and export CSV.</p>
+        </div>
+        <a class="btn" href="demo.html">Full screen ↗</a>
+      </div>
+      <iframe class="demo-frame" src="demo.html" title="WSN gateway dashboard demo" loading="lazy"></iframe>
+    </div>
+  </section>
+
+  <section id="overview">
+    <div class="wrap">
+      <h2>System overview</h2>
+      <p class="sec-title">Star topology: two nodes, one gateway</p>
+      <div class="grid2" style="align-items:center">
+        <figure><img src="images/system-overview.svg" alt="System overview diagram"></figure>
+        <div class="table-wrap card">
+          <table>
+            <tr><th>Device</th><th>Hardware</th><th>Sensor / peripheral</th></tr>
+            <tr><td>Node 1</td><td>STM32F401</td><td>BME280 over SPI</td></tr>
+            <tr><td>Node 2</td><td>STM32F401</td><td>AHT20 over I²C</td></tr>
+            <tr><td>Gateway</td><td>ESP32-S3 + nRF24L01+</td><td>OLED display, Wi-Fi web UI</td></tr>
+          </table>
+          <p class="muted" style="margin:12px 0 0;font-size:14px">Each node wakes, measures, sends a
+            DATA frame, waits for an ACK and goes back to sleep. The gateway stays awake,
+            acknowledges, keeps link statistics and serves the dashboard.</p>
+        </div>
+      </div>
+
+      <div class="grid3" style="margin-top:18px">
+        <div class="card">
+          <h3><i class="dot" style="background:var(--cyan)"></i>Radio link</h3>
+          <ul>
+            <li>Channel 76 (2476 MHz), 1 Mbps</li>
+            <li>Application-level ACK, 200 ms timeout, 3 attempts</li>
+            <li>CRC-8 (poly <code>0x07</code>) on every frame</li>
+            <li>Duplicate detection by <code>node_id</code> + <code>seq</code></li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3><i class="dot" style="background:var(--yellow)"></i>Sensor nodes</h3>
+          <ul>
+            <li>Active, Light sleep and Deep sleep (STOP) modes</li>
+            <li>Mode is commanded by the gateway in the ACK</li>
+            <li>Battery voltage via ADC, current via INA219</li>
+            <li>Status flags: boot, sensor error, low battery…</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3><i class="dot" style="background:var(--magenta)"></i>Gateway</h3>
+          <ul>
+            <li>Wi-Fi SoftAP with a live web dashboard</li>
+            <li>OLED status and link-statistics screens</li>
+            <li>HTTP API, CSV export, demo mode</li>
+            <li>Loss / retry / duplicate / reboot counters</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="hardware">
+    <div class="wrap">
+      <h2>Hardware</h2>
+      <p class="sec-title">18650 → TP4056 → HT7333 → 3.3 V</p>
+      <div class="grid3">
+        <figure class="dark"><img src="images/node1.jpg" alt="Node 1 with BME280"><figcaption>Node 1 · BME280 (SPI)</figcaption></figure>
+        <figure class="dark"><img src="images/node2.jpg" alt="Node 2 with AHT20"><figcaption>Node 2 · AHT20 (I²C)</figcaption></figure>
+        <figure class="dark"><img src="images/gateway.jpg" alt="ESP32-S3 gateway with OLED"><figcaption>Gateway · ESP32-S3 + OLED</figcaption></figure>
+      </div>
+      <p class="card warn" style="margin-top:16px">Power every nRF24L01+ from <b>3.3 V</b>, never 5 V.
+        Pin assignments and power details:
+        <a href="https://github.com/SerhiiMazurBeetroot/emb-wireless_sensor_network/blob/main/docs/hardware.md">docs/hardware.md</a>.</p>
+    </div>
+  </section>
+
+  <section id="protocol">
+    <div class="wrap">
+      <h2>Wireless protocol</h2>
+      <p class="sec-title">One 21-byte frame for DATA and ACK</p>
+      <div class="card table-wrap">
+        <table>
+          <tr><th style="text-align:right">Off</th><th style="text-align:right">Size</th><th>Field</th><th>Type / unit</th><th>DATA</th><th>ACK</th></tr>
+          <tr><td class="n">0</td><td class="n">1</td><td><code>type</code></td><td>0x01 / 0x02</td><td>DATA</td><td>ACK</td></tr>
+          <tr><td class="n">1</td><td class="n">1</td><td><code>node_id</code></td><td>1–2</td><td>Source node</td><td>Node acknowledged</td></tr>
+          <tr><td class="n">2</td><td class="n">1</td><td><code>seq</code></td><td>uint8, wraps</td><td>Same on every retry</td><td>Echoed</td></tr>
+          <tr><td class="n">3</td><td class="n">1</td><td><code>flags</code></td><td>bit field</td><td>Status flags</td><td>0</td></tr>
+          <tr><td class="n">4</td><td class="n">1</td><td><code>attempt</code></td><td>1–3</td><td>Attempt number</td><td>Echoed</td></tr>
+          <tr><td class="n">5</td><td class="n">2</td><td><code>temp_c_x100</code></td><td>int16, 0.01 °C</td><td>Temperature</td><td>0</td></tr>
+          <tr><td class="n">7</td><td class="n">2</td><td><code>hum_pct_x100</code></td><td>uint16, 0.01 %RH</td><td>Humidity</td><td>0</td></tr>
+          <tr><td class="n">9</td><td class="n">2</td><td><code>press_hpa</code></td><td>uint16, hPa</td><td>Pressure (0 on AHT20)</td><td>0</td></tr>
+          <tr><td class="n">11</td><td class="n">2</td><td><code>bat_mv</code></td><td>uint16, mV</td><td>Battery voltage</td><td>0</td></tr>
+          <tr><td class="n">13</td><td class="n">1</td><td><code>mode</code></td><td>0 / 1 / 2</td><td>Mode just used</td><td><b>Mode for next interval</b></td></tr>
+          <tr><td class="n">14</td><td class="n">4</td><td><code>current_ua</code></td><td>int32, µA</td><td>INA219 average</td><td>0</td></tr>
+          <tr><td class="n">18</td><td class="n">2</td><td><code>vbus_mv</code></td><td>uint16, mV</td><td>INA219 bus voltage</td><td>0</td></tr>
+          <tr><td class="n">20</td><td class="n">1</td><td>CRC-8</td><td>poly 0x07</td><td colspan="2">Over bytes 0–19, init 0</td></tr>
+        </table>
+      </div>
+
+      <div class="grid2" style="margin-top:18px">
+        <div>
+          <h3>Delivery and duplicates</h3>
+          <ol class="steps">
+            <li class="card">Node waits a random 0–50 ms, sends DATA, waits up to 200 ms for ACK.</li>
+            <li class="card">No ACK → random 0–30 ms back-off and resend the same frame, up to 3 attempts.</li>
+            <li class="card">Gateway checks the CRC, then <code>node_id</code> + <code>seq</code> to spot repeats.</li>
+            <li class="card">A duplicate is ACKed again but not recorded twice.</li>
+          </ol>
+        </div>
+        <div>
+          <h3>Status flags</h3>
+          <div class="card table-wrap">
+            <table>
+              <tr><th>Bit</th><th>Flag</th><th>Meaning</th></tr>
+              <tr><td><code>0x01</code></td><td>BOOT</td><td>Node reset; gateway resyncs instead of counting loss</td></tr>
+              <tr><td><code>0x02</code></td><td>SENSOR_ERR</td><td>Sensor init or read failed</td></tr>
+              <tr><td><code>0x04</code></td><td>LOW_BAT</td><td>Battery below 3.4 V</td></tr>
+              <tr><td><code>0x08</code></td><td>PREV_LOST</td><td>An earlier frame used all 3 attempts</td></tr>
+              <tr><td><code>0x10</code></td><td>RADIO_ERR</td><td>Radio reported a failed TX</td></tr>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="results">
+    <div class="wrap">
+      <h2>Bench test</h2>
+      <p class="sec-title">Indoor snapshot, no PA/LNA, channel 76</p>
+      <div class="card table-wrap">
+        <table>
+          <tr><th>Test</th><th>Observed result</th></tr>
+          <tr><td>Both nodes</td><td>Both delivered sensor data to the gateway</td></tr>
+          <tr><td>Node 1 (BME280)</td><td>23.23 °C, 64.68 %RH, 1010 hPa</td></tr>
+          <tr><td>Node 2 (AHT20)</td><td>23.79 °C, 74.49 %RH</td></tr>
+          <tr><td>Retransmission</td><td>seq 7: first attempt timed out, ACK received on the second</td></tr>
+          <tr><td>Gateway watchdog</td><td>No task-watchdog trigger during the run</td></tr>
+          <tr><td>Battery</td><td>Divider midpoint 1.860 V ≈ 3.72 V battery</td></tr>
+        </table>
+      </div>
+      <p class="muted" style="font-size:14px">A single bench-test snapshot, not long-term statistics.</p>
+    </div>
+  </section>
+
+  <section id="start">
+    <div class="wrap">
+      <h2>Quick start</h2>
+      <p class="sec-title">From parts to dashboard</p>
+      <ol class="steps">
+        <li class="card">Wire the boards as described in
+          <a href="https://github.com/SerhiiMazurBeetroot/emb-wireless_sensor_network/blob/main/docs/hardware.md">docs/hardware.md</a>.</li>
+        <li class="card">Flash the gateway (ESP-IDF 5.5):
+          <pre>cd gateway &amp;&amp; idf.py set-target esp32s3 build flash monitor</pre></li>
+        <li class="card">Open <code>node/</code> in STM32CubeIDE; build and flash the <b>Node1</b> configuration
+          (BME280), then <b>Node2</b> (AHT20).</li>
+        <li class="card">Join Wi-Fi <code>WSN-Gateway</code> (password <code>wsn-gateway</code>) and open
+          <code>http://192.168.4.1</code>. Nodes appear within one 10 s interval.</li>
+      </ol>
+      <p style="margin-top:18px">Full documentation, HTTP API, configuration and troubleshooting:
+        <a href="https://github.com/SerhiiMazurBeetroot/emb-wireless_sensor_network#readme">README on GitHub</a>.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Wireless Sensor Network · Embedded Development course project · Serhii Mazur</span>
+    <a href="https://github.com/SerhiiMazurBeetroot/emb-wireless_sensor_network">github.com/SerhiiMazurBeetroot/emb-wireless_sensor_network</a>
+  </div>
+</footer>
+
+</body>
+</html>
