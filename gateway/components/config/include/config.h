@@ -17,8 +17,7 @@
 /* Start at 1 MHz for bench wiring; raise after SPI probe passes */
 #define NRF24_SPI_CLOCK_HZ (1 * 1000 * 1000)
 
-/* Shared with node later (RF_CH register value) */
-#define NRF24_RF_CHANNEL 76
+/* The radio channel and other link settings are in common/protocol/include/nrf24_regs.h. */
 
 #define SSD1306_PIN_SDA GPIO_NUM_8
 #define SSD1306_PIN_SCL GPIO_NUM_9

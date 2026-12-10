@@ -47,7 +47,7 @@ static void ce_low(void) { gpio_set_level(NRF24_PIN_CE, 0); }
 static void ce_high(void) { gpio_set_level(NRF24_PIN_CE, 1); }
 
 /* One address for the whole star: nodes and gateway all send and listen on it. */
-static const uint8_t s_addr[NRF24_ADDR_WIDTH] = {0xA5, 0xA5, 0xA5, 0xA5, 0xA5};
+static const uint8_t s_addr[NRF24_ADDR_WIDTH] = NRF24_LINK_ADDR;
 
 /* Clock len bytes out of tx while collecting the radio's reply into rx. */
 static esp_err_t spi_transfer(const uint8_t *tx, uint8_t *rx, size_t len) {
@@ -335,7 +335,7 @@ bool nrf24_spi_probe(void) {
 
 /*
  * Same settings as the nodes: channel 76, 1 Mbps, 0 dBm, 5-byte address,
- * fixed 12-byte payload on pipe 0. Hardware auto-ACK and retransmit are off;
+ * fixed 21-byte payload on pipe 0 (values in nrf24_regs.h). Hardware auto-ACK and retransmit are off;
  * delivery is confirmed by the application-level ACK frame instead.
  */
 void nrf24_radio_init(void) {
@@ -345,12 +345,12 @@ void nrf24_radio_init(void) {
 
 	ce_low();
 	write_reg_nolock(NRF24_REG_CONFIG, NRF24_CONFIG_BASE);
-	write_reg_nolock(NRF24_REG_EN_AA, 0x00);
-	write_reg_nolock(NRF24_REG_EN_RXADDR, 0x01);
-	write_reg_nolock(NRF24_REG_SETUP_AW, 0x03);
-	write_reg_nolock(NRF24_REG_SETUP_RETR, 0x00);
+	write_reg_nolock(NRF24_REG_EN_AA, NRF24_EN_AA_OFF);
+	write_reg_nolock(NRF24_REG_EN_RXADDR, NRF24_EN_RXADDR_P0);
+	write_reg_nolock(NRF24_REG_SETUP_AW, NRF24_SETUP_AW_5BYTES);
+	write_reg_nolock(NRF24_REG_SETUP_RETR, NRF24_SETUP_RETR_OFF);
 	write_reg_nolock(NRF24_REG_RF_CH, NRF24_RF_CHANNEL);
-	write_reg_nolock(NRF24_REG_RF_SETUP, 0x06);
+	write_reg_nolock(NRF24_REG_RF_SETUP, NRF24_RF_SETUP_1MBPS_0DBM);
 	write_buf_nolock(NRF24_REG_RX_ADDR_P0, s_addr, NRF24_ADDR_WIDTH);
 	write_buf_nolock(NRF24_REG_TX_ADDR, s_addr, NRF24_ADDR_WIDTH);
 	write_reg_nolock(NRF24_REG_RX_PW_P0, NRF24_PAYLOAD_LEN);

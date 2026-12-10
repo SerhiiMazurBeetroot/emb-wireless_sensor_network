@@ -31,7 +31,7 @@ static void ce_high(void)
 	HAL_GPIO_WritePin(GPIOA, GPIO_PIN_8, GPIO_PIN_SET);
 }
 
-static const uint8_t s_addr[NRF24_ADDR_WIDTH] = {0xA5, 0xA5, 0xA5, 0xA5, 0xA5};
+static const uint8_t s_addr[NRF24_ADDR_WIDTH] = NRF24_LINK_ADDR;
 
 /* Exchange len bytes over SPI: tx goes to the radio, rx collects the reply. */
 static void spi_transfer(uint8_t *tx, uint8_t *rx, uint16_t len)
@@ -167,12 +167,12 @@ static void read_payload(uint8_t *data, uint8_t len) {
 void nrf24_radio_init(void) {
 	ce_low();
 	nrf24_write_reg(NRF24_REG_CONFIG, NRF24_CONFIG_EN_CRC);
-	nrf24_write_reg(NRF24_REG_EN_AA, 0x00);
-	nrf24_write_reg(NRF24_REG_EN_RXADDR, 0x01);
-	nrf24_write_reg(NRF24_REG_SETUP_AW, 0x03);
-	nrf24_write_reg(NRF24_REG_SETUP_RETR, 0x00);
+	nrf24_write_reg(NRF24_REG_EN_AA, NRF24_EN_AA_OFF);
+	nrf24_write_reg(NRF24_REG_EN_RXADDR, NRF24_EN_RXADDR_P0);
+	nrf24_write_reg(NRF24_REG_SETUP_AW, NRF24_SETUP_AW_5BYTES);
+	nrf24_write_reg(NRF24_REG_SETUP_RETR, NRF24_SETUP_RETR_OFF);
 	nrf24_write_reg(NRF24_REG_RF_CH, NRF24_RF_CHANNEL);
-	nrf24_write_reg(NRF24_REG_RF_SETUP, 0x06);
+	nrf24_write_reg(NRF24_REG_RF_SETUP, NRF24_RF_SETUP_1MBPS_0DBM);
 	write_buf(NRF24_REG_RX_ADDR_P0, s_addr, NRF24_ADDR_WIDTH);
 	write_buf(NRF24_REG_TX_ADDR, s_addr, NRF24_ADDR_WIDTH);
 	nrf24_write_reg(NRF24_REG_RX_PW_P0, NRF24_PAYLOAD_LEN);

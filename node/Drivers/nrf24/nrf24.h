@@ -3,40 +3,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "protocol.h"
+#include "nrf24_regs.h" /* register map and link settings, shared with the gateway */
 
-#define NRF24_REG_CONFIG      0x00
-#define NRF24_REG_EN_AA       0x01
-#define NRF24_REG_EN_RXADDR   0x02
-#define NRF24_REG_SETUP_AW    0x03
-#define NRF24_REG_SETUP_RETR  0x04
-#define NRF24_REG_RF_CH       0x05
-#define NRF24_REG_RF_SETUP    0x06
-#define NRF24_REG_STATUS      0x07
-#define NRF24_REG_RX_ADDR_P0  0x0A
-#define NRF24_REG_TX_ADDR     0x10
-#define NRF24_REG_RX_PW_P0    0x11
-#define NRF24_REG_FIFO_STATUS 0x17
-
-#define NRF24_SPI_CMD_R_REGISTER 0x00
-#define NRF24_SPI_CMD_W_REGISTER 0x20
-#define NRF24_CMD_R_RX_PAYLOAD   0x61
-#define NRF24_CMD_W_TX_PAYLOAD   0xA0
-#define NRF24_CMD_FLUSH_TX       0xE1
-#define NRF24_CMD_FLUSH_RX       0xE2
-
-#define NRF24_STATUS_RX_DR  0x40
-#define NRF24_STATUS_TX_DS  0x20
-#define NRF24_STATUS_MAX_RT 0x10
-#define NRF24_FIFO_RX_EMPTY 0x01
-
-#define NRF24_CONFIG_EN_CRC  0x08
-#define NRF24_CONFIG_PWR_UP  0x02
-#define NRF24_CONFIG_PRIM_RX 0x01
-#define NRF24_PAYLOAD_LEN PROTO_FRAME_LEN
-#define NRF24_ADDR_WIDTH  5
-
-#define NRF24_RF_CHANNEL 76
 
 void nrf24_init(void);
 
