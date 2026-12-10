@@ -31,6 +31,15 @@ _Static_assert(PKT_NODE_ID >= PROTO_NODE_ID_MIN && PKT_NODE_ID <= PROTO_NODE_ID_
  * the sensor start to misbehave. Frames then carry PROTO_FLAG_LOW_BAT.
  */
 #define NODE_LOW_BAT_MV 3400U
+/*
+ * Both nodes wake on their own 10 s timer and share one channel and address
+ * with no carrier sense. If their timers line up they would collide on every
+ * cycle, so each first send waits a random 0..NODE_TX_JITTER_MS and each retry
+ * a random 0..NODE_RETRY_BACKOFF_MS. A frame is on air for well under 1 ms,
+ * so a few tens of ms of spread makes repeated collisions unlikely.
+ */
+#define NODE_TX_JITTER_MS 50U
+#define NODE_RETRY_BACKOFF_MS 30U
 
 typedef enum {
 	NODE_STATE_INIT,
@@ -76,6 +85,35 @@ static uint8_t s_rx[NRF24_PAYLOAD_LEN];
 static TickType_t s_ack_start;
 
 static node_state_t s_state = NODE_STATE_INIT;
+
+/* xorshift32 state for the send jitter. Seeded per chip so two nodes never share a sequence. */
+static uint32_t s_rng;
+
+static void rng_seed(void)
+{
+	s_rng = HAL_GetUIDw0() ^ HAL_GetUIDw1() ^ HAL_GetUIDw2() ^ ((uint32_t)PKT_NODE_ID * 0x9E3779B9UL);
+	if (s_rng == 0U) {
+		s_rng = 1U;
+	}
+}
+
+static uint32_t rng_next(void)
+{
+	s_rng ^= s_rng << 13;
+	s_rng ^= s_rng >> 17;
+	s_rng ^= s_rng << 5;
+	return s_rng;
+}
+
+/* Wait a random 0..max_ms. The radio is in standby, so the cost is small. */
+static void random_delay(uint32_t max_ms)
+{
+	const uint32_t ms = rng_next() % (max_ms + 1U);
+
+	if (ms > 0U) {
+		vTaskDelay(pdMS_TO_TICKS(ms));
+	}
+}
 
 static void node_log(const char *text)
 {
@@ -306,11 +344,15 @@ static void node_task(void *arg)
 				         (unsigned)PKT_NODE_ID);
 				node_log(buf);
 			}
+			rng_seed();
 			nrf24_init();
 			s_radio_ready = nrf24_spi_probe();
 			if (s_radio_ready) {
+				char ch[24];
+
 				nrf24_radio_init();
-				node_log("node: channel 76\r\n");
+				snprintf(ch, sizeof(ch), "node: channel %u\r\n", (unsigned)NRF24_RF_CHANNEL);
+				node_log(ch);
 			} else {
 				node_log("node: SPI probe failed\r\n");
 			}
@@ -404,6 +446,8 @@ static void node_task(void *arg)
 				.vbus_mv = s_ina_frame_vbus_mv,
 			};
 			s_attempt = 1;
+			s_rng ^= s_bat_mv; /* ADC noise varies the sequence from cycle to cycle */
+			random_delay(NODE_TX_JITTER_MS);
 			s_state = NODE_STATE_SEND;
 			break;
 
@@ -469,6 +513,7 @@ static void node_task(void *arg)
 				s_attempt++;
 				nrf24_flush_rx();
 				nrf24_radio_init();
+				random_delay(NODE_RETRY_BACKOFF_MS);
 				s_state = NODE_STATE_SEND;
 			} else {
 				char buf[48];
