@@ -1,0 +1,4 @@
+# mplcyberpunk 0.7.6 (latest) uses matplotlib.style.core, which matplotlib 3.11 removed.
+matplotlib>=3.7,<3.11
+mplcyberpunk>=0.7
+pandas>=2.0
