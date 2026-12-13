@@ -5,3 +5,10 @@
 /cubeide/
 /espidf/
 /_site/
+
+# Eclipse project files created when an IDE imports the repo root or
+# common/ as projects. Only node/ keeps its .project/.cproject in git.
+/.project
+/common/**/.project
+/common/**/.cproject
+/common/**/.settings/

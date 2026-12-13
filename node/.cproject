@@ -200,6 +200,10 @@
 		</cconfiguration>
 		<cconfiguration id="com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.release.459421392.1515843836">
 			<storageModule buildSystemId="org.eclipse.cdt.managedbuilder.core.configurationDataProvider" id="com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.release.459421392.1515843836" moduleId="org.eclipse.cdt.core.settings" name="Node1">
+				<macros>
+					<stringMacro name="NODE_USE_AHT20" type="VALUE_TEXT" value="0"/>
+					<stringMacro name="PKT_NODE_ID" type="VALUE_TEXT" value="0x01"/>
+				</macros>
 				<externalSettings/>
 				<extensions>
 					<extension id="org.eclipse.cdt.core.ELF" point="org.eclipse.cdt.core.BinaryParser"/>
@@ -300,6 +304,10 @@
 		</cconfiguration>
 		<cconfiguration id="com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.release.459421392.621505631">
 			<storageModule buildSystemId="org.eclipse.cdt.managedbuilder.core.configurationDataProvider" id="com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.release.459421392.621505631" moduleId="org.eclipse.cdt.core.settings" name="Node2">
+				<macros>
+					<stringMacro name="NODE_USE_AHT20" type="VALUE_TEXT" value="1"/>
+					<stringMacro name="PKT_NODE_ID" type="VALUE_TEXT" value="0x02"/>
+				</macros>
 				<externalSettings/>
 				<extensions>
 					<extension id="org.eclipse.cdt.core.ELF" point="org.eclipse.cdt.core.BinaryParser"/>
